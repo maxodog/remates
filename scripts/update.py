@@ -361,6 +361,8 @@ def main():
         doc = json.load(f)
     uf, uf_fecha = get_uf(today, (doc.get("uf", 40000.0), doc.get("uf_fecha")))
     ads = fetch_ads()
+    with open(os.path.join(os.path.dirname(DATA), "crudos.json"), "w", encoding="utf-8") as f:
+        json.dump({"leido": str(today), "avisos": ads}, f, ensure_ascii=False, indent=0)   # textos tal como vienen
     declarado = getattr(fetch_ads, "declarado", None)
     print("Avisos leídos:", len(ads), "· declarados por la página:", declarado)
     if declarado and len(ads) < 0.9 * declarado:
