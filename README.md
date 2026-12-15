@@ -1,6 +1,6 @@
 # Remates de propiedades en Chile
 
-Dashboard de remates de propiedades con historial. Fuente: avisos de clasificados.cl (El Mercurio, Legales y Públicos).
+Dashboard de remates de propiedades con historial. Fuentes: avisos de clasificados.cl (El Mercurio, Legales y Públicos) y remates de bienes decomisados de DICREP (dicrep.gob.cl/remates-ley-20-000). Un remate ya registrado en una fuente no se vuelve a agregar desde otra (misma fecha y mínimo, o misma fecha, hora, tribunal y comuna).
 
 - `index.html`: dashboard (vistas Activos e Historial, filtros de selección múltiple).
 - `data/remates.json`: todos los remates vistos, con fecha de primera y última aparición y estado (`activo`, `fecha pasada`, `retirado`). El campo `precio_cierre` queda vacío: la fuente no publica el precio de adjudicación.

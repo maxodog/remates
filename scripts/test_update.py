@@ -106,6 +106,39 @@ def main():
     srv.shutdown()
     ok &= check("paginación: 4 avisos de 3 páginas", sorted(got), sorted(pages[1] + pages[2] + pages[3]))
 
+    # --- textos reales en minúsculas (así llegan de clasificados.cl)
+    T = date(2026, 12, 15)
+    r1 = u.parse_ad("extracto. 22º juzgado civil santiago, huérfanos 1409 piso 17º, rematará 11 enero 2027 12:30 hrs. mediante plataforma zoom, departamento nº 1.904, "
+                    "comuna santiago, región metropolitana. mínimo subasta 1.485.- unidades fomento equivalente pesos día subasta más $ 456.900.- costas.", T, 41550.02)
+    ok &= check("minúsculas: mínimo en UF", (r1["minimo"], r1["unidad"]), (1485.0, "UF"))
+    ok &= check("minúsculas: tribunal", r1["tribunal"], "22º Juzgado Civil Santiago")
+    r2 = u.parse_ad("remate. octavo juzgado civil de santiago, huérfanos 1409, comuna de santiago. se rematará el día 06 de enero 2027 a las 15:15 horas, departamento 1106, "
+                    "comuna de san pedro de la paz, región del biobío. mínimo para la subasta: $ 139.639.601.", T, 41550.02)
+    ok &= check("ordinal en palabras", r2["tribunal"], "8º Juzgado Civil Santiago")
+    ok &= check("comuna del inmueble (no la del tribunal)", r2["comuna"], "San Pedro de la Paz")
+    r3 = u.parse_ad("rematará oficinas a y b, 22/12/2026 12:00 horas, comuna de santiago. mínimo posturas $235.508.296. precio pagado contado.", T, 41550.02)
+    ok &= check("fecha dd/mm/aaaa", r3["fecha"], "2026-12-22")
+    ok &= check("vencido: solo fechas pasadas", u.solo_fechas_pasadas("a efectuarse el día 11 de diciembre de 2026 a las 11 horas", T), True)
+
+    # --- DICREP
+    tit = "[SIN POSTOR] Se rematarán cinco terrenos en comuna de Los Muermos"
+    txt = ("SUBASTA: Jueves 30 de julio de 2026, desde las 15:30 horas, en Calle Matucana N°33. INMUEBLES: 1. Lote B-302, sector Chaquihuán, comuna de Los Muermos, "
+           "región de Los Lagos. · Postura Mínima: $ 11.825.115 (once millones) · Avalúo Fiscal: 1370-302. 2. Lote B-331, sector Chaquihuán, comuna de Los Muermos, "
+           "región de Los Lagos. · Postura Mínima: $ 11.825.116 (once) · Avalúo Fiscal: 1370-331. Plazo para ofertar: Hasta las 13:00 horas del 30/07/2026.")
+    d = u.parse_dicrep(tit, txt, "https://dicrep.gob.cl/x", T)
+    ok &= check("DICREP: un registro por lote", [(x["minimo_clp"], x["comuna"], x["resultado"], x["fecha"]) for x in d],
+                [(11825115, "Los Muermos", "Sin postor", "2026-07-30"), (11825116, "Los Muermos", "Sin postor", "2026-07-30")])
+    doc = {"rows": []}
+    ok &= check("DICREP: se agregan", u.merge_dicrep(doc, d, T, []), 2)
+    ok &= check("DICREP: segunda lectura no duplica", (u.merge_dicrep(doc, u.parse_dicrep(tit, txt, "https://dicrep.gob.cl/x", T), T, []), len(doc["rows"])), (0, 2))
+    otra = {"id": "m-1", "fuente": "clasificados.cl", "fecha": "2026-07-30", "minimo": 11825115.0, "unidad": "CLP", "comuna": "Los Muermos"}
+    doc2 = {"rows": []}
+    ok &= check("DICREP: no duplica un remate ya listado en otra fuente", u.merge_dicrep(doc2, d, T, [otra]), 1)
+    # las filas de DICREP no se retiran por no aparecer en clasificados.cl
+    doc3 = {"rows": [dict(d[0], primera_vez="2026-07-01", ultima_vez="2026-07-30", faltas=0)]}
+    u.merge(doc3, [], T)
+    ok &= check("DICREP: no suma faltas en merge()", (doc3["rows"][0]["faltas"], doc3["rows"][0]["estado"]), (0, "realizado"))
+
     print("\nTODO OK" if ok else "\nHAY FALLAS")
     return 0 if ok else 1
 

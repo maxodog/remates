@@ -30,6 +30,8 @@ REGIONES = [
     ("Biobío", 11), ("La Araucanía", 12), ("Los Ríos", 13), ("Los Lagos", 14), ("Aysén", 15), ("Magallanes", 16),
 ]
 REGION_ORDEN = dict(REGIONES)
+REGION_ALIAS = {n.lower(): n for n, _ in REGIONES}
+REGION_ALIAS["región metropolitana"] = "Metropolitana"
 
 COMUNAS = {
     "Metropolitana": "Santiago,Cerrillos,Cerro Navia,Conchalí,El Bosque,Estación Central,Huechuraba,Independencia,La Cisterna,La Florida,La Granja,La Pintana,La Reina,Las Condes,Lo Barnechea,Lo Espejo,Lo Prado,Macul,Maipú,Ñuñoa,Pedro Aguirre Cerda,Peñalolén,Providencia,Pudahuel,Quilicura,Quinta Normal,Recoleta,Renca,San Joaquín,San Miguel,San Ramón,Vitacura,Puente Alto,Pirque,San José de Maipo,Colina,Lampa,Til Til,San Bernardo,Buin,Calera de Tango,Paine,Melipilla,Alhué,Curacaví,María Pinto,San Pedro,Talagante,El Monte,Isla de Maipo,Padre Hurtado,Peñaflor",
@@ -45,7 +47,7 @@ COMUNAS = {
     "Biobío": "Concepción,Talcahuano,San Pedro de la Paz,Chiguayante,Hualpén,Coronel,Lota,Los Ángeles,Penco,Tomé,Hualqui,Lebu,Arauco,Cañete,Mulchén,Nacimiento,Laja,Santa Juana",
     "La Araucanía": "Temuco,Padre Las Casas,Villarrica,Pucón,Angol,Lautaro,Victoria,Nueva Imperial,Carahue,Freire,Gorbea,Loncoche,Curacautín,Traiguén",
     "Los Ríos": "Valdivia,La Unión,Panguipulli,Río Bueno,Lanco,Paillaco,Los Lagos,Mariquina,Futrono",
-    "Los Lagos": "Puerto Montt,Puerto Varas,Osorno,Castro,Ancud,Calbuco,Frutillar,Llanquihue,Quellón,Purranque,Dalcahue,Chonchi,Fresia",
+    "Los Lagos": "Puerto Montt,Los Muermos,Puerto Varas,Osorno,Castro,Ancud,Calbuco,Frutillar,Llanquihue,Quellón,Purranque,Dalcahue,Chonchi,Fresia",
     "Aysén": "Coyhaique,Puerto Aysén,Chile Chico",
     "Magallanes": "Punta Arenas,Puerto Natales,Porvenir,Cabo de Hornos",
 }
@@ -142,6 +144,112 @@ def fetch_ads(url=URL, max_pages=30):
     return ads
 
 
+
+# ---------------------------------------------------------------- DICREP (Dirección General del Crédito Prendario)
+DICREP_URL = "https://www.dicrep.gob.cl/remates-ley-20-000/"
+
+
+def _dm(txt):
+    return float(txt.strip(".").replace(".", ""))
+
+
+def parse_dicrep(titulo, texto, enlace, today):
+    """Una publicación de DICREP -> lista de filas (una por lote). El resultado sale de la etiqueta del título."""
+    t = re.sub(r"\s+", " ", texto)
+    tag = re.search(r"\[([A-ZÁÉÍÓÚ ]+)\]", titulo or "")
+    resultado = {"ADJUDICADO": "Adjudicado", "SIN POSTOR": "Sin postor"}.get((tag.group(1).strip() if tag else ""))
+    i = t.lower().find("subasta")
+    t = t[i:] if i >= 0 else t
+    m = re.search(r"Plazo\s+para\s+ofertar:?\s*Hasta\s+las\s+[\d:\.]+\s+horas\s+del\s+(\d{1,2})/(\d{1,2})/(\d{4})", t, re.I)
+    fecha = None
+    if m:
+        fecha = date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    else:
+        f = [c for _, c in _fechas(t, today)]
+        fecha = f[0] if f else None
+    mh = re.search(r"desde\s+las\s+(\d{1,2})[:\.](\d{2})", t, re.I)
+    hora = "%02d:%02d" % (int(mh.group(1)), int(mh.group(2))) if mh else None
+    mt = re.search(r"Tribunal:\s*(.+?)\s+(?:Causa|Nombre del Martillero)", t)
+    tribunal = ("DICREP · " + mt.group(1).strip()) if mt else "DICREP (bienes decomisados)"
+    lotes = []
+    multi = re.findall(r"(?:^|\s)(\d+)\.\s+((?:Lote|Departamento|Casa|Sitio|Parcela|Terreno)[^·]*?)·?\s*Postura\s+M[ií]nima:?\s*\$\s*\$?\s*([\d\.]+)", t, re.I)
+    if multi:
+        for _n, desc, mn in multi:
+            lotes.append((desc.strip(" ,."), _dm(mn)))
+    else:
+        md = re.search(r"Direcci[oó]n\s*\d?\s*:\s*(.+?)\s*Postura\s+m[ií]nima", t, re.I)
+        mm = re.search(r"Postura\s+m[ií]nima:?\s*\$\s*\$?\s*([\d\.]+)", t, re.I)
+        lotes.append((md.group(1).strip(" ,.") if md else (titulo or ""), _dm(mm.group(1)) if mm else None))
+    out = []
+    for k, (desc, minimo) in enumerate(lotes):
+        comuna = parse_comuna("se rematará " + desc) or "Sin dato"
+        reg = COMUNA_REGION.get(norm(comuna), (comuna, None))[1]
+        mr = re.search(r"regi[oó]n\s+(?:de\s+|del\s+)?([A-Za-zÁÉÍÓÚáéíóúñ' ]+?)(?:\.|,|$)", desc)
+        if mr and mr.group(1).strip().lower() in REGION_ALIAS:
+            reg = REGION_ALIAS[mr.group(1).strip().lower()]
+        iso = fecha.isoformat() if fecha else None
+        estado = "realizado" if (resultado or (fecha and fecha < today)) else "activo"
+        out.append({
+            "id": "d-" + hashlib.sha1((enlace + "#" + str(k)).encode()).hexdigest()[:10],
+            "fuente": "dicrep.gob.cl", "estado": estado, "comuna": comuna, "region": reg or "Sin dato",
+            "region_orden": REGION_ORDEN.get(reg, 99), "tipo": parse_tipo(desc), "descripcion": re.sub(r"\s+", " ", desc)[:140],
+            "fecha": iso, "hora": hora, "modalidad": "Sobre cerrado", "minimo": minimo, "unidad": "CLP" if minimo else None,
+            "minimo_clp": int(minimo) if minimo else None, "tribunal": tribunal,
+            "nota": "Ofertas en sobre cerrado hasta las 13:00 del día; comisión 10% + IVA", "costas": None,
+            "resultado": resultado, "precio_cierre": None, "enlace": enlace, "revision": "automática",
+        })
+    return out
+
+
+def fetch_dicrep(today, url=DICREP_URL, max_pages=5):
+    import requests
+    from bs4 import BeautifulSoup
+    s = requests.Session()
+    s.headers.update({"User-Agent": UA, "Accept-Language": "es-CL,es;q=0.9"})
+    links, page = [], url
+    for _ in range(max_pages):
+        r = s.get(page, timeout=60)
+        r.raise_for_status()
+        soup = BeautifulSoup(r.text, "html.parser")
+        for a in soup.select("article a[href]"):
+            if re.search(r"leer\s+m[aá]s", a.get_text(" "), re.I) and a["href"] not in links:
+                links.append(a["href"])
+        nxt = soup.select_one("a.next, a[rel=next]")
+        if not nxt:
+            break
+        page = nxt["href"]
+    rows = []
+    for u in links:
+        r = s.get(u, timeout=60)
+        r.raise_for_status()
+        soup = BeautifulSoup(r.text, "html.parser")
+        for x in soup(["script", "style", "nav", "header", "footer"]):
+            x.decompose()
+        h = soup.find(["h1", "h2"])
+        rows += parse_dicrep(h.get_text(" ", strip=True) if h else "", soup.get_text(" "), u, today)
+    return rows
+
+
+def merge_dicrep(doc, nuevas, today, otras):
+    """Agrega o actualiza filas de DICREP. 'otras' = filas de otras fuentes: si el remate ya está allí, no se duplica."""
+    iso = today.isoformat()
+    por_id = {r["id"]: r for r in doc["rows"]}
+    nuevos = 0
+    for n in nuevas:
+        e = por_id.get(n["id"])
+        if e is None:
+            if any(same(r, n) for r in otras):
+                continue
+            n.update(primera_vez=iso, ultima_vez=iso, faltas=0)
+            doc["rows"].append(n)
+            nuevos += 1
+        else:
+            for k in ("estado", "resultado", "fecha", "hora", "minimo", "minimo_clp", "descripcion", "tribunal"):
+                e[k] = n[k]
+            e["ultima_vez"] = iso
+    return nuevos
+
+
 # ---------------------------------------------------------------- interpretación de cada aviso
 def chile_number(txt):
     t = txt.strip().strip(".-")
@@ -152,8 +260,9 @@ def chile_number(txt):
     return float(t)
 
 
-def parse_date(text, today):
-    """Primera fecha del texto que sea de hoy en adelante (así se saltan fechas de inscripciones y resoluciones)."""
+def _fechas(text, today):
+    """Todas las fechas del texto, en orden de aparición: (posición, date)."""
+    out = []
     rx = re.compile(r"(\d{1,2})\s+(?:de\s+)?(" + "|".join(MESES) + r")(?:\s+(?:de|del)\s+|\s+)?(\d{4})?", re.I)
     for m in rx.finditer(text):
         d, mes, y = int(m.group(1)), MESES[m.group(2).lower()], m.group(3)
@@ -163,9 +272,26 @@ def parse_date(text, today):
                 cand = date(today.year + 1, mes, d)
         except ValueError:
             continue
+        out.append((m.start(), cand))
+    for m in re.finditer(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", text):
+        try:
+            out.append((m.start(), date(int(m.group(3)), int(m.group(2)), int(m.group(1)))))
+        except ValueError:
+            continue
+    return sorted(out)
+
+
+def parse_date(text, today):
+    """Primera fecha del texto que sea de hoy en adelante (así se saltan fechas de inscripciones y resoluciones)."""
+    for _, cand in _fechas(text, today):
         if cand >= today:
             return cand.isoformat()
     return None
+
+
+def solo_fechas_pasadas(text, today):
+    f = _fechas(text, today)
+    return bool(f) and all(c < today for _, c in f)
 
 
 def parse_hour(text):
@@ -177,7 +303,8 @@ def parse_hour(text):
 
 
 def parse_minimo(text):
-    m = re.search(r"m[ií]nimo[^$\d]{0,160}?(?:\$\s?([\d\.]+)|([\d\.]+(?:,\d+)?)\s*(?:U\.?F\.?|Unidades\s+de\s+Fomento)|(?:U\.?F\.?)\s*([\d\.]+(?:,\d+)?))", text, re.I)
+    uf = r"(?:U\.?F\.?\b|unidades\s+(?:de\s+)?fomento)"
+    m = re.search(r"m[ií]nim[oa]s?[^$\d]{0,160}?(?:\$\s?([\d\.]+)|([\d\.]+(?:,\d+)?)[\s\.\-]*" + uf + r"|" + uf + r"\s*([\d\.]+(?:,\d+)?))", text, re.I)
     if not m:
         return None, None
     try:
@@ -188,41 +315,79 @@ def parse_minimo(text):
         return None, None
 
 
+def _ciudad_tribunal(txt):
+    """Primera ciudad conocida (1 o 2 palabras) al inicio de txt; si no, la primera palabra."""
+    w = re.findall(r"[a-záéíóúñü]+", txt.lower())[:3]
+    while w and w[0] in ("de", "del", "la"):
+        w = w[1:]
+    for n in (2, 1):
+        if len(w) >= n and norm(" ".join(w[:n])) in COMUNA_REGION:
+            return " ".join(w[:n]).title()
+    return w[0].title() if w else ""
+
+
+_ORD = {"primer": 1, "primero": 1, "segundo": 2, "tercer": 3, "tercero": 3, "cuarto": 4, "quinto": 5, "sexto": 6, "septimo": 7,
+        "octavo": 8, "noveno": 9, "decimo": 10, "undecimo": 11, "duodecimo": 12, "vigesimo": 20, "trigesimo": 30}
+
+
+def _ordinal(words):
+    """'decimo noveno' -> 19, 'vigesimo segundo' -> 22, 'octavo' -> 8."""
+    tot = 0
+    for w in words:
+        w = norm(w)
+        if w not in _ORD:
+            return None
+        v = _ORD[w]
+        tot += v
+    return tot or None
+
+
 def parse_tribunal(text):
-    city = r"([A-ZÁÉÍÓÚÑ]{2,}(?:\s+[A-ZÁÉÍÓÚÑ]{2,})?|[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)"
-    m = re.search(r"(\d{1,2})\s*[º°o]?\s*\.?\s*(?i:juzgado)\s+(?i:(civil|de\s+letras))\s*(?:(?i:de)\s+)?" + city, text)
+    m = re.search(r"(\d{1,2})\s*[º°o]?\s*\.?\s*juzgado\s+(civil|de\s+letras)\b([^,.;]{0,40})", text, re.I)
+    num = kind = rest = None
     if m:
-        kind = "Civil" if m.group(2).lower().startswith("civil") else "de Letras"
-        c = m.group(3).strip()
-        c = c.title() if c.isupper() else c
-        return "%dº Juzgado %s %s" % (int(m.group(1)), kind, c)
-    m = re.search(r"(?i:juzgado\s+de\s+letras)\s+(?:(?i:de)\s+)?" + city, text)
-    if m:
-        c = m.group(1).strip()
-        return "Juzgado de Letras " + (c.title() if c.isupper() else c)
-    m = re.search(r"(juez\s+(?:árbitro|arbitro|partidor|partidora)[^,.;]{0,60})", text, re.I)
+        num, kind, rest = int(m.group(1)), m.group(2), m.group(3)
+    else:
+        m = re.search(r"((?:[a-záéíóúñ]+\s+){1,2})juzgado\s+(civil|de\s+letras)\b([^,.;]{0,40})", text, re.I)
+        if m:
+            words = m.group(1).split()
+            num = _ordinal(words) or (_ordinal(words[-1:]) if words else None)
+            kind, rest = m.group(2), m.group(3)
+    if num and kind:
+        c = _ciudad_tribunal(rest)
+        if c:
+            return "%dº Juzgado %s %s" % (num, "Civil" if kind.lower().startswith("civil") else "de Letras", c)
+    m = re.search(r"juzgado\s+de\s+letras\b([^,.;]{0,40})", text, re.I)
+    if m and _ciudad_tribunal(m.group(1)):
+        return "Juzgado de Letras " + _ciudad_tribunal(m.group(1))
+    m = re.search(r"(juez(?:a)?\s+(?:árbitro|arbitro|partidor|partidora)[^,.;]{0,60})", text, re.I)
     if m:
         return m.group(1).strip().capitalize()
     return None
 
 
 def parse_comuna(text):
-    m = re.search(r"comuna\s+(?:y\s+ciudad\s+)?de\s+([A-ZÁÉÍÓÚÑ][\wáéíóúñ]*(?:\s+(?:(?:de|del|la|las|los|y)\s+)*[A-ZÁÉÍÓÚÑ][\wáéíóúñ]*){0,3})", text)
-    if m:
-        parts = m.group(1).split()
-        for n in range(len(parts), 0, -1):          # recorta hasta calzar con una comuna conocida
-            k = norm(" ".join(parts[:n]))
-            if k in COMUNA_REGION:
-                return COMUNA_REGION[k][0]
-        return " ".join(parts[:2])
-    # sin "comuna de": primera comuna conocida mencionada, sin contar la ciudad del tribunal ni de la notaría
-    low = norm(re.sub(r"(?i)(juzgado|notar[ií]a|conservador)[^,.;]{0,60}", " ", text))
-    best = None
-    for k, (name, _reg) in COMUNA_REGION.items():
-        m2 = re.search(r"\b" + re.escape(k) + r"\b", low)
-        if m2 and (best is None or m2.start() < best[0] or (m2.start() == best[0] and len(k) > len(best[2]))):
-            best = (m2.start(), name, k)
-    return best[1] if best else None
+    m0 = re.search(r"\b(?:se\s+)?(?:rematar[aá]n?|subastar[aá]n?)\b", text, re.I)
+    tail = text[m0.start():] if m0 else text          # el tramo anterior es el tribunal (su comuna no es la del inmueble)
+    for src in (tail, text):
+        # "comuna de lo prado", "comuna y ciudad de santiago", "comuna santiago" (mayúsculas o minúsculas)
+        for m in re.finditer(r"comuna\s+(?:y\s+ciudad\s+)?(?:de\s+)?([a-záéíóúñü]+(?:\s+[a-záéíóúñü]+){0,4})", src, re.I):
+            parts = m.group(1).split()
+            for n in range(len(parts), 0, -1):          # recorta hasta calzar con una comuna conocida
+                k = norm(" ".join(parts[:n]))
+                if k in COMUNA_REGION:
+                    return COMUNA_REGION[k][0]
+        if src is tail and m0:
+            # sin "comuna de": comuna conocida entre comas o al final de la dirección, dentro del tramo del inmueble
+            low = norm(re.sub(r"(?i)(juzgado|notar[ií]a|conservador)[^,.;]{0,60}", " ", src))
+            best = None
+            for k, (name, _reg) in COMUNA_REGION.items():
+                m2 = re.search(r"(?:,|\ben\b|\bde\b)\s*" + re.escape(k) + r"\s*(?:,|\.|\bregion\b)", low)
+                if m2 and (best is None or m2.start() < best[0]):
+                    best = (m2.start(), name)
+            if best:
+                return best[1]
+    return None
 
 
 def parse_tipo(text):
@@ -297,10 +462,14 @@ def parse_ad(text, today, uf):
 def same(a, b):
     if a["id"] == b["id"]:
         return True
+    if (not a.get("fecha") or not b.get("fecha")) and a.get("comuna") and a.get("comuna") == b.get("comuna") \
+            and a.get("minimo") is not None and b.get("minimo") is not None and a.get("unidad") == b.get("unidad") \
+            and abs(a["minimo"] - b["minimo"]) <= (0.5 if a.get("unidad") == "CLP" else 0.01):
+        return True
     if not a.get("fecha") or a.get("fecha") != b.get("fecha"):
         return False
     if a.get("minimo") is not None and a.get("unidad") == b.get("unidad") and b.get("minimo") is not None \
-            and abs(a["minimo"] - b["minimo"]) <= max(1.0, 0.005 * a["minimo"]):
+            and abs(a["minimo"] - b["minimo"]) <= (0.5 if a.get("unidad") == "CLP" else 0.01):
         return True
     if a.get("hora") and a.get("hora") == b.get("hora") and trib_key(a.get("tribunal")) and trib_key(a.get("tribunal")) == trib_key(b.get("tribunal")) \
             and a.get("comuna") == b.get("comuna"):
@@ -319,6 +488,8 @@ def merge(doc, scraped, today):
     nuevos = 0
     for s in uniq:
         e = next((r for r in rows if same(r, s)), None)
+        if e is None and not s.get("fecha") and solo_fechas_pasadas(s.get("texto", ""), today):
+            continue                      # aviso con todas sus fechas ya pasadas: no se agrega
         if e is None:
             s.update(fuente="clasificados.cl", estado="activo", primera_vez=iso, ultima_vez=iso, faltas=0,
                      precio_cierre=None, revision="automática")
@@ -334,11 +505,12 @@ def merge(doc, scraped, today):
     retirados = 0
     for e in rows:
         e["region_orden"] = REGION_ORDEN.get(e.get("region"), 99)
-        if e["id"] not in seen:
+        propia = e.get("fuente", "clasificados.cl") == "clasificados.cl"      # otras fuentes se actualizan en su propio paso
+        if e["id"] not in seen and propia:
             e["faltas"] = e.get("faltas", 0) + 1
         if e.get("fecha") and e["fecha"] < iso:
             e["estado"] = "realizado"
-        elif e["id"] not in seen and e.get("faltas", 0) >= FALTAS_PARA_RETIRAR and e.get("estado") == "activo":
+        elif propia and e["id"] not in seen and e.get("faltas", 0) >= FALTAS_PARA_RETIRAR and e.get("estado") == "activo":
             e["estado"] = "retirado"
             retirados += 1
     doc["actualizado"] = iso
@@ -377,9 +549,19 @@ def main():
     scraped = [parse_ad(t, today, uf) for t in ads]
     nuevos, retirados, unicos = merge(doc, scraped, today)
     doc["uf"], doc["uf_fecha"] = uf, uf_fecha
+    dic_msg = ""
+    try:
+        dic = fetch_dicrep(today)
+        if not dic:
+            raise RuntimeError("DICREP no devolvió remates")
+        otras = [r for r in doc["rows"] if r.get("fuente", "clasificados.cl") != "dicrep.gob.cl"]
+        dic_msg = " · DICREP: %d lotes leídos, nuevos: %d" % (len(dic), merge_dicrep(doc, dic, today, otras))
+    except Exception as exc:          # una fuente adicional no debe impedir guardar la principal
+        dic_msg = " · DICREP no se pudo leer (%s)" % exc
+        print("AVISO:", dic_msg, file=sys.stderr)
     with open(DATA, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
-    msg = "Avisos únicos: %d · nuevos: %d · dejaron de aparecer: %d · total en historial: %d" % (unicos, nuevos, retirados, len(doc["rows"]))
+    msg = "Avisos únicos: %d · nuevos: %d · dejaron de aparecer: %d · total en historial: %d" % (unicos, nuevos, retirados, len(doc["rows"])) + dic_msg
     print(msg)
     summ = os.environ.get("GITHUB_STEP_SUMMARY")
     if summ:

@@ -140,7 +140,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.
   var DOW = ['dom','lun','mar','mié','jue','vie','sáb'];
   var B = [['Hasta $30 M', 3e7], ['$30 a $60 M', 6e7], ['$60 a $100 M', 1e8], ['$100 a $200 M', 2e8], ['$200 a $500 M', 5e8], ['Más de $500 M', Infinity]];
   var ESTADOS = { activo: 'Activo', realizado: 'Fecha pasada', retirado: 'Dejó de aparecer' };
-  var MODS = [['Online', 'Online (Zoom)'], ['Presencial', 'Presencial'], ['Ver aviso', 'Ver aviso']];
+  var MODS = [['Online', 'Online (Zoom)'], ['Presencial', 'Presencial'], ['Sobre cerrado', 'Sobre cerrado (DICREP)'], ['Ver aviso', 'Ver aviso']];
   var TIPOS = ['Departamento', 'Casa', 'Sitio / terreno', 'Parcela / lote rural', 'Oficina / local', 'Otro'];
 
   var DATA = null;
@@ -263,7 +263,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.
   function drawTable(rows) {
     var hist = S.vista === 'historial';
     var heads = ['Fecha y hora', 'Región', 'Comuna', 'Tipo', 'Propiedad', 'Mínimo del aviso', 'Mínimo en pesos', 'Modalidad', 'Tribunal / juez'];
-    if (hist) heads.push('Estado', 'Detectado', 'Último aviso', 'Precio de cierre');
+    if (hist) heads.push('Estado', 'Resultado', 'Fuente', 'Detectado', 'Último aviso', 'Precio de cierre');
     heads.push('Notas');
     var tr0 = document.createElement('tr');
     heads.forEach(function (h) { tr0.appendChild(el('th', null, h)); });
@@ -294,6 +294,8 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.
       cell(r.modalidad || '—'); cell(r.tribunal || '—');
       if (hist) {
         cell(ESTADOS[estadoDe(r)] || estadoDe(r));
+        cell(r.resultado || '—', r.resultado ? '' : 'muted');
+        cell(r.fuente || 'clasificados.cl');
         cell(r.primera_vez ? dlabel(r.primera_vez, false) : '—');
         cell(r.ultima_vez ? dlabel(r.ultima_vez, false) : '—');
         cell(r.precio_cierre == null ? '—' : '$' + nf(r.precio_cierre), r.precio_cierre == null ? 'num muted' : 'num');
@@ -308,7 +310,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.
 
   function init(json) {
     DATA = json.rows;
-    var sub = 'Avisos de clasificados.cl (El Mercurio, Legales y Públicos).';
+    var sub = 'Avisos de clasificados.cl (El Mercurio, Legales y Públicos)' + (json.rows.some(function (r) { return r.fuente === 'dicrep.gob.cl'; }) ? ' y remates de bienes decomisados de DICREP.' : '.');
     if (json.actualizado) sub += ' Última actualización de datos: ' + json.actualizado.split('-').reverse().join('-') + '.';
     if (json.uf) sub += ' UF usada: $' + nf(json.uf, 2) + (json.uf_fecha ? ' (' + json.uf_fecha.split('-').reverse().join('-') + ')' : '') + '.';
     $('sub').textContent = sub;

@@ -33,7 +33,7 @@ jobs:
       - name: Leer clasificados.cl y actualizar el historial
         id: leer
         continue-on-error: true
-        run: python scripts/update.py --solo-crudos
+        run: python scripts/update.py
       - name: Guardar cambios en los datos
         run: |
           git config user.name "remates-bot"
