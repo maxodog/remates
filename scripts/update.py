@@ -121,6 +121,8 @@ def fetch_ads(url=URL, max_pages=30):
     base, action = form_data(first)
     post_url = requests.compat.urljoin(url, action)
     ads = ads_of(first)
+    paginas = [1] * len(ads)
+    fetch_ads.paginas = paginas
     m = re.search(r"\((\d+)\)", first.title.get_text() if first.title else "")
     fetch_ads.declarado = int(m.group(1)) if m else None   # "Remates de propiedades (89)"
     visited = {1}
@@ -135,7 +137,9 @@ def fetch_ads(url=URL, max_pages=30):
         payload["__EVENTTARGET"] = links[p]
         payload["__EVENTARGUMENT"] = ""
         page = soup_of(s.post(post_url, data=payload, timeout=60, headers={"Referer": url}))
-        ads += ads_of(page)
+        nuevos_ads = ads_of(page)
+        ads += nuevos_ads
+        paginas += [p] * len(nuevos_ads)
         for q, tgt in page_links(page).items():
             links.setdefault(q, tgt)
             if q not in visited and q not in queue:
@@ -491,7 +495,7 @@ def merge(doc, scraped, today):
         if e is None and not s.get("fecha") and solo_fechas_pasadas(s.get("texto", ""), today):
             continue                      # aviso con todas sus fechas ya pasadas: no se agrega
         if e is None:
-            s.update(fuente="clasificados.cl", estado="activo", primera_vez=iso, ultima_vez=iso, faltas=0,
+            s.update(enlace=URL, fuente="clasificados.cl", estado="activo", primera_vez=iso, ultima_vez=iso, faltas=0,
                      precio_cierre=None, revision="automática")
             rows.append(s)
             seen.add(s["id"])
@@ -499,6 +503,9 @@ def merge(doc, scraped, today):
         else:
             e["ultima_vez"] = iso
             e["faltas"] = 0
+            e["texto"], e["enlace"] = s.get("texto"), URL
+            if s.get("pagina"):
+                e["pagina"] = s["pagina"]
             seen.add(e["id"])
             if e.get("estado") == "retirado":
                 e["estado"] = "activo"
@@ -547,6 +554,8 @@ def main():
         print("ERROR: muy pocos avisos; no se modifica el historial.", file=sys.stderr)
         return 2
     scraped = [parse_ad(t, today, uf) for t in ads]
+    for sc_, pg_ in zip(scraped, getattr(fetch_ads, "paginas", [])):
+        sc_["pagina"] = pg_
     nuevos, retirados, unicos = merge(doc, scraped, today)
     doc["uf"], doc["uf_fecha"] = uf, uf_fecha
     dic_msg = ""

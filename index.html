@@ -64,6 +64,10 @@ details.guia summary { cursor: pointer; font-weight: 600; }
 details.guia ul { margin: 8px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
 footer { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 [hidden] { display: none !important; }
+td.aviso { min-width: 190px; font-size: 13px; }
+td.aviso a { display: inline-block; margin-top: 4px; }
+td.aviso summary { cursor: pointer; }
+td.aviso .aviso-txt { max-width: 460px; margin: 6px 0 0; line-height: 1.45; white-space: normal; }
 </style>
 </head>
 <body>
@@ -264,7 +268,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.
     var hist = S.vista === 'historial';
     var heads = ['Fecha y hora', 'Región', 'Comuna', 'Tipo', 'Propiedad', 'Mínimo del aviso', 'Mínimo en pesos', 'Modalidad', 'Tribunal / juez'];
     if (hist) heads.push('Estado', 'Resultado', 'Fuente', 'Detectado', 'Último aviso', 'Precio de cierre');
-    heads.push('Notas');
+    heads.push('Notas', 'Aviso');
     var tr0 = document.createElement('tr');
     heads.forEach(function (h) { tr0.appendChild(el('th', null, h)); });
     $('thead').replaceChildren(tr0);
@@ -302,6 +306,14 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.
       }
       var nota = (r.nota || '') + (r.costas ? (r.nota ? '. ' : '') + '+ costas $' + nf(r.costas) : '') + (r.revision === 'automática' ? (r.nota || r.costas ? '. ' : '') + 'Datos leídos automáticamente: verifica en el aviso' : '');
       cell(nota || '—', nota ? '' : 'muted');
+      var ta = cell('', 'aviso');
+      if (r.texto) { var dt = document.createElement('details'); dt.appendChild(el('summary', null, 'Ver aviso completo')); dt.appendChild(el('p', 'aviso-txt', r.texto)); ta.appendChild(dt); }
+      var href = (r.enlace || '').replace(/^http:/, 'https:');
+      if (/^https:\/\//.test(href)) {
+        var a = el('a', null, r.fuente === 'dicrep.gob.cl' ? 'Abrir en DICREP ↗' : 'Abrir en clasificados.cl ↗' + (r.pagina ? ' (pág. ' + r.pagina + ')' : ''));
+        a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; ta.appendChild(a);
+      }
+      if (!ta.firstChild) { ta.textContent = '—'; ta.className = 'muted'; }
       return tr;
     });
     tb.replaceChildren.apply(tb, trs);
