@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Remates de propiedades en Chile</title>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --fg: #1f1e1b; --muted: #6b6a64; --line: #dddbd3;
+  --accent: #2f6f9f; --warn: #b4551c; --ok: #2d7a4f; --radius: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1b19; --panel: #262624; --fg: #ecebe6; --muted: #9c9a92; --line: #3a3a36; --accent: #6aa7d1; --warn: #e0894f; --ok: #6cc08f; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font: 400 30px/1.15 Georgia, "Times New Roman", serif; margin: 0 0 6px; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
+.sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+.lead { margin: 0 0 20px; }
+.lead b { font-variant-numeric: tabular-nums; }
+.tabs { display: flex; gap: 8px; margin: 0 0 16px; }
+.tab { font: inherit; cursor: pointer; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 14px; }
+.tab[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); position: relative; min-width: 0; }
+.field input[type=search], .field select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 10px; width: 100%; }
+details.ms { position: relative; }
+details.ms > summary { list-style: none; cursor: pointer; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.ms > summary::-webkit-details-marker { display: none; }
+details.ms > summary::after { content: "▾"; float: right; color: var(--muted); }
+.opts { position: absolute; z-index: 20; left: 0; top: calc(100% + 4px); min-width: 100%; width: max-content; max-width: 300px; max-height: 280px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0,0,0,.15); padding: 6px; }
+.opts label { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 4px; color: var(--fg); font-size: 14px; cursor: pointer; }
+.opts label:hover { background: var(--bg); }
+button.reset { font: inherit; cursor: pointer; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 10px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
+.kl { font-size: 13px; color: var(--muted); }
+.kv { display: block; font: 400 28px/1.1 Georgia, serif; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.row { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 3px 0; font: inherit; font-size: 13px; color: var(--fg); background: none; border: 0; text-align: left; }
+button.row { cursor: pointer; border-radius: 4px; }
+button.row:hover { background: var(--bg); }
+.lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.track { display: block; height: 10px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.fill { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.val { font-variant-numeric: tabular-nums; min-width: 22px; text-align: right; }
+.note { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 980px; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+td.num { text-align: right; white-space: nowrap; }
+td.desc { min-width: 240px; }
+.soon { margin-left: 4px; color: var(--warn); }
+.badge { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 10px; font-size: 11px; background: var(--ok); color: #fff; }
+.muted { color: var(--muted); }
+.empty { padding: 16px; color: var(--muted); }
+details.guia { margin-top: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
+details.guia summary { cursor: pointer; font-weight: 600; }
+details.guia ul { margin: 8px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
+footer { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Remates de propiedades en Chile</h1>
+  <p class="sub" id="sub">Cargando…</p>
+
+  <div class="tabs">
+    <button class="tab" type="button" data-vista="activos" aria-pressed="true">Activos <span id="n-activos"></span></button>
+    <button class="tab" type="button" data-vista="historial" aria-pressed="false">Historial <span id="n-historial"></span></button>
+  </div>
+
+  <p class="lead" id="lead"></p>
+
+  <div class="filters" id="filtros">
+    <div class="field"><span>Región (norte a sur)</span><details class="ms" data-ms="region"><summary></summary><div class="opts"></div></details></div>
+    <div class="field"><span>Tipo</span><details class="ms" data-ms="tipo"><summary></summary><div class="opts"></div></details></div>
+    <div class="field"><span>Modalidad</span><details class="ms" data-ms="mod"><summary></summary><div class="opts"></div></details></div>
+    <div class="field"><span>Precio mínimo</span><details class="ms" data-ms="precio"><summary></summary><div class="opts"></div></details></div>
+    <div class="field" id="f-estado" hidden><span>Estado</span><details class="ms" data-ms="estado"><summary></summary><div class="opts"></div></details></div>
+    <label class="field">Buscar<input type="search" id="q" placeholder="Comuna, calle o tribunal" aria-label="Buscar por comuna, calle o tribunal"></label>
+    <label class="field">Ordenar por
+      <select id="orden" aria-label="Orden de la tabla">
+        <option value="fecha">Fecha del remate</option>
+        <option value="precio_asc">Precio mínimo (menor a mayor)</option>
+        <option value="precio_desc">Precio mínimo (mayor a menor)</option>
+        <option value="ubicacion">Ubicación (norte a sur)</option>
+        <option value="comuna">Comuna</option>
+        <option value="visto">Detectado (más reciente primero)</option>
+      </select>
+    </label>
+    <button type="button" class="reset" id="reset">Quitar filtros</button>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="charts">
+    <div class="card"><h2>Remates por región (norte a sur)</h2><div id="ch-region"></div><p class="note">Haz clic en una región para filtrar.</p></div>
+    <div class="card"><h2>Remates por fecha</h2><div id="ch-fecha"></div></div>
+    <div class="card"><h2>Rango de precio mínimo</h2><div id="ch-precio"></div></div>
+    <div class="card"><h2>Comunas con más remates</h2><div id="ch-comuna"></div><p class="note">Haz clic en una comuna para filtrar la tabla.</p></div>
+    <div class="card"><h2>Tipo de propiedad</h2><div id="ch-tipo"></div></div>
+  </div>
+
+  <h2 id="detalle">Detalle de los remates</h2>
+  <div class="tablewrap">
+    <table>
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <p class="empty" id="vacio" hidden>Ningún remate cumple los filtros actuales.</p>
+    <p class="empty" id="falla" hidden>No se pudieron cargar los datos.</p>
+  </div>
+
+  <details class="guia">
+    <summary>Qué revisar antes de ofertar</summary>
+    <ul>
+      <li>Para participar, el aviso suele pedir una garantía (vale vista a la orden del tribunal) por el 10% del mínimo. El saldo se paga al contado en el plazo que fija cada aviso.</li>
+      <li>Algunos avisos suman costas al mínimo; las que se pudieron leer están en la columna Notas.</li>
+      <li>Online significa Zoom o videoconferencia; Presencial, en el tribunal, notaría u oficina del juez. Los juicios particionales (juez árbitro o partidor) tienen bases propias.</li>
+      <li>Antes de ofertar, lee el aviso completo y las bases, y revisa en el Conservador de Bienes Raíces la inscripción, hipotecas, embargos y prohibiciones. Averigua deudas de contribuciones y gastos comunes, y si la propiedad está ocupada.</li>
+      <li>Para inversión, compara el mínimo con el precio de mercado de la zona. Los avisos no entregan superficie ni avalúo.</li>
+      <li>Esto es orientación general, no asesoría legal ni financiera: conviene consultar a un abogado antes de ofertar.</li>
+    </ul>
+  </details>
+
+  <footer id="pie"></footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var DOW = ['dom','lun','mar','mié','jue','vie','sáb'];
+  var B = [['Hasta $30 M', 3e7], ['$30 a $60 M', 6e7], ['$60 a $100 M', 1e8], ['$100 a $200 M', 2e8], ['$200 a $500 M', 5e8], ['Más de $500 M', Infinity]];
+  var ESTADOS = { activo: 'Activo', realizado: 'Fecha pasada', retirado: 'Dejó de aparecer' };
+  var MODS = [['Online', 'Online (Zoom)'], ['Presencial', 'Presencial'], ['Ver aviso', 'Ver aviso']];
+  var TIPOS = ['Departamento', 'Casa', 'Sitio / terreno', 'Parcela / lote rural', 'Oficina / local', 'Otro'];
+
+  var DATA = null;
+  var S = { vista: 'activos', region: [], tipo: [], mod: [], precio: [], estado: [], q: '', orden: 'fecha' };
+
+  function $(id) { return document.getElementById(id); }
+  function nf(v, d) { return Number(v).toLocaleString('es-CL', { maximumFractionDigits: d || 0 }); }
+  function parts(f) { return f.split('-').map(Number); }
+  function today() { var t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
+  function days(f) { var a = parts(f), t = new Date(); return Math.round((Date.UTC(a[0], a[1] - 1, a[2]) - Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); }
+  function dlabel(f, dow) { var a = parts(f), w = DOW[new Date(Date.UTC(a[0], a[1] - 1, a[2])).getUTCDay()]; return (dow ? w + ' ' : '') + String(a[2]).padStart(2, '0') + ' ' + MES[a[1] - 1] + (a[0] !== new Date().getFullYear() ? ' ' + a[0] : ''); }
+  function mm(v) { return v == null ? '—' : '$' + nf(v / 1e6, 1) + ' M'; }
+  function minTxt(r) { if (r.minimo == null) return 'No leído'; return r.unidad === 'UF' ? nf(r.minimo, 2) + ' UF' : '$' + nf(r.minimo); }
+  function bucket(r) { if (r.minimo_clp == null) return 'Sin dato'; for (var i = 0; i < B.length; i++) { if (r.minimo_clp <= B[i][1]) return B[i][0]; } return 'Sin dato'; }
+  function has(list, v) { return !list || list.length === 0 || list.indexOf(v) >= 0; }
+  function estadoDe(r) { return r.estado || 'activo'; }
+  function esActivo(r) { return estadoDe(r) === 'activo' && (!r.fecha || r.fecha >= today()); }
+
+  function base() { return DATA.filter(function (r) { return S.vista === 'historial' || esActivo(r); }); }
+  function filtered() {
+    var q = S.q.toLowerCase();
+    return base().filter(function (r) {
+      return has(S.region, r.region) && has(S.tipo, r.tipo) && has(S.mod, r.modalidad) && has(S.precio, bucket(r)) &&
+        (S.vista !== 'historial' || has(S.estado, ESTADOS[estadoDe(r)] || estadoDe(r))) &&
+        (!q || ((r.comuna || '') + ' ' + (r.descripcion || '') + ' ' + (r.tribunal || '')).toLowerCase().indexOf(q) >= 0);
+    });
+  }
+  function count(rows, key) { var m = new Map(); rows.forEach(function (r) { var k = r[key] == null ? 'Sin dato' : r[key]; m.set(k, (m.get(k) || 0) + 1); }); return m; }
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function bars(id, data, labelOf, onPick) {
+    var box = $(id);
+    if (!data.length) { box.replaceChildren(el('p', 'note', 'Sin datos para esta selección.')); return; }
+    var mx = Math.max.apply(null, data.map(function (r) { return r.n; })) || 1;
+    box.replaceChildren.apply(box, data.map(function (r) {
+      var row = el(onPick ? 'button' : 'div', 'row');
+      if (onPick) { row.type = 'button'; row.addEventListener('click', function () { onPick(r); }); }
+      var tr = el('span', 'track'), fl = el('span', 'fill');
+      fl.style.width = Math.max(2, Math.round(100 * r.n / mx)) + '%';
+      tr.appendChild(fl);
+      row.append(el('span', 'lab', labelOf(r)), tr, el('span', 'val', String(r.n)));
+      return row;
+    }));
+  }
+
+  function optionsFor(name) {
+    var rows = base();
+    if (name === 'region') {
+      var m = new Map();
+      DATA.forEach(function (r) { if (r.region && !m.has(r.region)) m.set(r.region, r.region_orden == null ? 99 : r.region_orden); });
+      return Array.from(m.entries()).sort(function (a, b) { return a[1] - b[1]; }).map(function (e) { return [e[0], e[0]]; });
+    }
+    if (name === 'tipo') return TIPOS.map(function (t) { return [t, t]; });
+    if (name === 'mod') return MODS;
+    if (name === 'precio') return B.map(function (b) { return [b[0], b[0]]; }).concat([['Sin dato', 'Sin dato']]);
+    if (name === 'estado') return Object.keys(ESTADOS).map(function (k) { return [ESTADOS[k], ESTADOS[k]]; });
+    return [];
+  }
+  var ALL = { region: 'Todas', tipo: 'Todos', mod: 'Todas', precio: 'Todos', estado: 'Todos' };
+
+  function buildFilters() {
+    document.querySelectorAll('details[data-ms]').forEach(function (dt) {
+      var name = dt.getAttribute('data-ms');
+      var box = dt.querySelector('.opts');
+      box.replaceChildren.apply(box, optionsFor(name).map(function (o) {
+        var l = document.createElement('label'), cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.value = o[0];
+        l.append(cb, document.createTextNode(' ' + o[1]));
+        return l;
+      }));
+      dt.addEventListener('change', function () {
+        S[name] = Array.from(dt.querySelectorAll('input:checked')).map(function (i) { return i.value; });
+        render();
+      });
+    });
+  }
+  function syncControls() {
+    document.querySelectorAll('details[data-ms]').forEach(function (dt) {
+      var name = dt.getAttribute('data-ms'), sel = S[name];
+      dt.querySelectorAll('input[type=checkbox]').forEach(function (cb) { cb.checked = sel.indexOf(cb.value) >= 0; });
+      dt.querySelector('summary').textContent = sel.length === 0 ? ALL[name] : (sel.length === 1 ? sel[0] : sel.length + ' seleccionadas');
+    });
+    if (document.activeElement !== $('q')) $('q').value = S.q;
+    $('orden').value = S.orden;
+    $('f-estado').hidden = S.vista !== 'historial';
+    document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-vista') === S.vista)); });
+  }
+
+  function render() {
+    syncControls();
+    var rows = filtered();
+    var act = DATA.filter(esActivo).length;
+    $('n-activos').textContent = '(' + act + ')';
+    $('n-historial').textContent = '(' + DATA.length + ')';
+
+    var v = rows.map(function (r) { return r.minimo_clp; }).filter(function (x) { return x != null; }).sort(function (a, b) { return a - b; });
+    var n = v.length, med = n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : null;
+    var prox = rows.filter(function (r) { if (!r.fecha) return false; var d = days(r.fecha); return d >= 0 && d <= 7; }).length;
+    $('lead').textContent = S.vista === 'historial'
+      ? 'Con la selección actual hay ' + rows.length + ' remates registrados desde que se empezó a guardar el historial. El precio de cierre no está disponible en las fuentes usadas.'
+      : 'Con la selección actual hay ' + rows.length + ' remates activos; ' + (prox === 1 ? '1 se realiza' : prox + ' se realizan') + ' en los próximos 7 días y el precio mínimo mediano es ' + mm(med) + ' (M = millones de pesos).';
+    var k = [[S.vista === 'historial' ? 'Remates registrados' : 'Remates activos', nf(rows.length)], ['En los próximos 7 días', nf(prox)], ['Mínimo mediano', mm(med)], ['Mínimo más bajo', mm(n ? v[0] : null)], ['Mínimo más alto', mm(n ? v[n - 1] : null)]];
+    $('kpis').replaceChildren.apply($('kpis'), k.map(function (x) { var c = el('div', 'card'); c.append(el('span', 'kl', x[0]), el('span', 'kv', x[1])); return c; }));
+
+    var reg = new Map();
+    rows.forEach(function (r) { var e = reg.get(r.region) || { region: r.region, orden: r.region_orden == null ? 99 : r.region_orden, n: 0 }; e.n++; reg.set(r.region, e); });
+    bars('ch-region', Array.from(reg.values()).sort(function (a, b) { return a.orden - b.orden; }), function (r) { return r.region; }, function (r) { S.region = [r.region]; render(); });
+    bars('ch-fecha', Array.from(count(rows, 'fecha').entries()).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }).map(function (e) { return { fecha: e[0], n: e[1] }; }), function (r) { return r.fecha === 'Sin dato' ? 'Sin fecha legible' : dlabel(r.fecha, true); });
+    var pb = B.map(function (b) { return { rango: b[0], n: 0 }; }), sin = 0;
+    rows.forEach(function (r) { var b = bucket(r); if (b === 'Sin dato') { sin++; return; } pb.forEach(function (p) { if (p.rango === b) p.n++; }); });
+    if (sin) pb.push({ rango: 'Sin dato', n: sin });
+    bars('ch-precio', pb, function (r) { return r.rango; });
+    bars('ch-comuna', Array.from(count(rows, 'comuna').entries()).sort(function (a, b) { return b[1] - a[1] || a[0].localeCompare(b[0], 'es'); }).slice(0, 10).map(function (e) { return { comuna: e[0], n: e[1] }; }), function (r) { return r.comuna; }, function (r) { S.q = r.comuna; render(); });
+    bars('ch-tipo', Array.from(count(rows, 'tipo').entries()).sort(function (a, b) { return b[1] - a[1]; }).map(function (e) { return { tipo: e[0], n: e[1] }; }), function (r) { return r.tipo; });
+
+    drawTable(rows);
+  }
+
+  function drawTable(rows) {
+    var hist = S.vista === 'historial';
+    var heads = ['Fecha y hora', 'Región', 'Comuna', 'Tipo', 'Propiedad', 'Mínimo del aviso', 'Mínimo en pesos', 'Modalidad', 'Tribunal / juez'];
+    if (hist) heads.push('Estado', 'Detectado', 'Último aviso', 'Precio de cierre');
+    heads.push('Notas');
+    var tr0 = document.createElement('tr');
+    heads.forEach(function (h) { tr0.appendChild(el('th', null, h)); });
+    $('thead').replaceChildren(tr0);
+
+    var key = function (r) { return r.fecha ? r.fecha + ' ' + (r.hora || '99:99') : '9999'; };
+    var pr = function (r, d) { return r.minimo_clp == null ? d : r.minimo_clp; };
+    var ro = function (r) { return r.region_orden == null ? 99 : r.region_orden; };
+    rows = rows.slice().sort(function (a, b) {
+      if (S.orden === 'precio_asc') return pr(a, Infinity) - pr(b, Infinity);
+      if (S.orden === 'precio_desc') return pr(b, -1) - pr(a, -1);
+      if (S.orden === 'ubicacion') return (ro(a) - ro(b)) || (a.comuna || '').localeCompare(b.comuna || '', 'es') || (key(a) < key(b) ? -1 : 1);
+      if (S.orden === 'comuna') return (a.comuna || '').localeCompare(b.comuna || '', 'es') || (key(a) < key(b) ? -1 : 1);
+      if (S.orden === 'visto') return (b.primera_vez || '') < (a.primera_vez || '') ? -1 : (b.primera_vez || '') > (a.primera_vez || '') ? 1 : (key(a) < key(b) ? -1 : 1);
+      return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
+    });
+
+    var tb = $('tbody');
+    var trs = rows.map(function (r) {
+      var tr = document.createElement('tr');
+      var cell = function (t, cls) { var td = el('td', cls || null, t); tr.appendChild(td); return td; };
+      var tf = cell(r.fecha ? dlabel(r.fecha, true) + (r.hora ? ' · ' + r.hora : '') : 'Sin fecha legible');
+      if (r.fecha && esActivo(r)) { var dd = days(r.fecha); if (dd >= 0 && dd <= 7) tf.appendChild(el('span', 'soon', dd === 0 ? 'hoy' : 'en ' + dd + ' d')); }
+      if (r.primera_vez && days(r.primera_vez) >= -2 && DATA.some(function (x) { return x.primera_vez && x.primera_vez < r.primera_vez; })) tf.appendChild(el('span', 'badge', 'nuevo'));
+      cell(r.region || '—'); cell(r.comuna || '—'); cell(r.tipo || '—'); cell(r.descripcion || '—', 'desc');
+      cell(minTxt(r), 'num');
+      cell(r.minimo_clp == null ? '—' : '$' + nf(r.minimo_clp), 'num');
+      cell(r.modalidad || '—'); cell(r.tribunal || '—');
+      if (hist) {
+        cell(ESTADOS[estadoDe(r)] || estadoDe(r));
+        cell(r.primera_vez ? dlabel(r.primera_vez, false) : '—');
+        cell(r.ultima_vez ? dlabel(r.ultima_vez, false) : '—');
+        cell(r.precio_cierre == null ? '—' : '$' + nf(r.precio_cierre), r.precio_cierre == null ? 'num muted' : 'num');
+      }
+      var nota = (r.nota || '') + (r.costas ? (r.nota ? '. ' : '') + '+ costas $' + nf(r.costas) : '') + (r.revision === 'automática' ? (r.nota || r.costas ? '. ' : '') + 'Datos leídos automáticamente: verifica en el aviso' : '');
+      cell(nota || '—', nota ? '' : 'muted');
+      return tr;
+    });
+    tb.replaceChildren.apply(tb, trs);
+    $('vacio').hidden = trs.length > 0;
+  }
+
+  function init(json) {
+    DATA = json.rows;
+    var sub = 'Avisos de clasificados.cl (El Mercurio, Legales y Públicos).';
+    if (json.actualizado) sub += ' Última actualización de datos: ' + json.actualizado.split('-').reverse().join('-') + '.';
+    if (json.uf) sub += ' UF usada: $' + nf(json.uf, 2) + (json.uf_fecha ? ' (' + json.uf_fecha.split('-').reverse().join('-') + ')' : '') + '.';
+    $('sub').textContent = sub;
+    $('pie').textContent = (json.nota_pie || '') + ' Los datos salen de texto de avisos con formato libre: verifica cada dato en el aviso original antes de decidir. El precio de cierre de cada remate no está disponible en las fuentes usadas.';
+    buildFilters();
+    render();
+  }
+
+  document.querySelectorAll('.tab').forEach(function (b) {
+    b.addEventListener('click', function () { S.vista = b.getAttribute('data-vista'); S.estado = []; render(); });
+  });
+  $('q').addEventListener('input', function () { S.q = this.value; clearTimeout(window.__t); window.__t = setTimeout(render, 200); });
+  $('orden').addEventListener('change', function () { S.orden = this.value; render(); });
+  $('reset').addEventListener('click', function () { S.region = []; S.tipo = []; S.mod = []; S.precio = []; S.estado = []; S.q = ''; S.orden = 'fecha'; render(); });
+  document.addEventListener('click', function (e) { document.querySelectorAll('details[data-ms][open]').forEach(function (dt) { if (!dt.contains(e.target)) dt.open = false; }); });
+
+  fetch('data/remates.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(init).catch(function () {
+    $('sub').textContent = '';
+    $('falla').hidden = false;
+  });
+})();
+</script>
+</body>
+</html>

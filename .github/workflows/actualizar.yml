@@ -1,0 +1,76 @@
+name: Actualizar remates y publicar
+
+on:
+  schedule:
+    - cron: "15 13 * * 1-5"   # 10:15 en horario de verano de Chile (9:15 en invierno)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["index.html", "data/**", "scripts/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: remates
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    outputs:
+      lectura_ok: ${{ steps.leer.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - name: Probar el lector
+        run: python scripts/test_update.py
+      - name: Leer clasificados.cl y actualizar el historial
+        id: leer
+        continue-on-error: true
+        run: python scripts/update.py
+      - name: Guardar cambios en los datos
+        run: |
+          git config user.name "remates-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/remates.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios en los datos"
+          else
+            git commit -m "Actualiza remates $(date -u +%F)"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+      - name: Preparar el sitio
+        run: |
+          mkdir _site
+          cp index.html _site/
+          cp -r data _site/data
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
+
+  avisar_si_falla_la_lectura:
+    needs: [construir, publicar]
+    if: needs.construir.outputs.lectura_ok != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: La lectura de clasificados.cl falló
+        run: |
+          echo "No se pudo leer clasificados.cl; el sitio se publicó con los datos anteriores." >&2
+          exit 1
