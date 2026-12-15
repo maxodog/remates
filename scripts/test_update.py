@@ -72,7 +72,7 @@ def main():
     pages = {1: [AD1, AD2], 2: [AD3], 3: ["Otro aviso. 1º Juzgado Civil de Santiago el 8 de enero de 2027 a las 10:00 horas casa en comuna de Maipú. Mínimo $30.000.000."]}
 
     def html(n):
-        links = "".join('<a id="ContenidoSeccion_rPaginacion_ctl%02d_hpagina" href="javascript:__doPostBack(\'x\',\'\')">%d</a>' % (i, i) for i in pages)
+        links = "".join('<a id="ContenidoSeccion_rPaginacion_hpagina_%d" href="javascript:__doPostBack(\'ctl00$ContenidoSeccion$rPaginacion$ctl%02d$hpagina\',\'\')">%d</a>' % (i - 1, i - 1, i) for i in pages)
         spans = "".join('<span id="ContenidoSeccion_rptAvisosOcla_lblTexto_%d">%s</span>' % (i, t) for i, t in enumerate(pages[n]))
         return ('<html><body><form method="post" action="clasificados.aspx"><input type="hidden" name="__VIEWSTATE" value="VS"/>'
                 '<input type="hidden" name="__EVENTVALIDATION" value="EV"/><input type="hidden" name="__EVENTTARGET" value=""/>'
@@ -97,7 +97,7 @@ def main():
             q = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
             tgt = q.get("__EVENTTARGET", [""])[0]
             good = q.get("__VIEWSTATE") == ["VS"] and "btn" not in q
-            n = {"ctl00$ContenidoSeccion$rPaginacion$ctl%02d$hpagina" % i: i for i in pages}.get(tgt)
+            n = {"ctl00$ContenidoSeccion$rPaginacion$ctl%02d$hpagina" % (i - 1): i for i in pages}.get(tgt)
             self._send(html(n) if (good and n) else "<html><body>error</body></html>")
 
     srv = HTTPServer(("127.0.0.1", 0), H)

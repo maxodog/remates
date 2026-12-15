@@ -106,19 +106,21 @@ def fetch_ads(url=URL, max_pages=30):
         return out
 
     def page_links(soup):
+        # <a id="ContenidoSeccion_rPaginacion_hpagina_1" href="javascript:__doPostBack('ctl00$...$ctl01$hpagina','')">2</a>
         res = {}
-        for a in soup.select('a[id^="ContenidoSeccion_rPaginacion_ctl"][id$="_hpagina"]'):
+        for a in soup.find_all("a", href=True):
+            m = re.search(r"__doPostBack\('([^']*[Pp]aginacion[^']*)'", a["href"])
             txt = a.get_text(strip=True)
-            if txt.isdigit():
-                target = a["id"].replace("ContenidoSeccion_", "ctl00$ContenidoSeccion$").replace("_", "$")
-                # "ContenidoSeccion_rPaginacion_ctl03_hpagina" -> ctl00$ContenidoSeccion$rPaginacion$ctl03$hpagina
-                res[int(txt)] = target
+            if m and txt.isdigit():
+                res[int(txt)] = m.group(1)
         return res
 
     first = soup_of(s.get(url, timeout=60))
     base, action = form_data(first)
     post_url = requests.compat.urljoin(url, action)
     ads = ads_of(first)
+    m = re.search(r"\((\d+)\)", first.title.get_text() if first.title else "")
+    fetch_ads.declarado = int(m.group(1)) if m else None   # "Remates de propiedades (89)"
     visited = {1}
     links = page_links(first)
     queue = sorted(p for p in links if p not in visited)
@@ -359,7 +361,14 @@ def main():
         doc = json.load(f)
     uf, uf_fecha = get_uf(today, (doc.get("uf", 40000.0), doc.get("uf_fecha")))
     ads = fetch_ads()
-    print("Avisos leídos:", len(ads))
+    declarado = getattr(fetch_ads, "declarado", None)
+    print("Avisos leídos:", len(ads), "· declarados por la página:", declarado)
+    if declarado and len(ads) < 0.9 * declarado:
+        print("ERROR: se leyeron menos avisos de los que declara la página; no se modifica el historial.", file=sys.stderr)
+        return 2
+    if "--solo-crudos" in sys.argv:
+        print("Modo --solo-crudos: se guardan los textos y no se toca el historial.")
+        return 0
     if len(ads) < MIN_AVISOS:
         print("ERROR: muy pocos avisos; no se modifica el historial.", file=sys.stderr)
         return 2
