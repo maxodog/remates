@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Oportunidades en terrenos</title>
+<style>
+:root { --bg:#f6f5f2; --panel:#fff; --fg:#1f1e1b; --muted:#6b6a64; --line:#dddbd3; --accent:#2f6f9f; --warn:#b4551c; --ok:#2d7a4f; --radius:8px; }
+@media (prefers-color-scheme: dark) { :root { --bg:#1b1b19; --panel:#262624; --fg:#ecebe6; --muted:#9c9a92; --line:#3a3a36; --accent:#6aa7d1; --warn:#e0894f; --ok:#6cc08f; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+.wrap { max-width:1180px; margin:0 auto; padding:24px 16px 48px; }
+h1 { font:400 30px/1.15 Georgia,"Times New Roman",serif; margin:0 0 6px; }
+.sub { color:var(--muted); font-size:13px; margin:0 0 12px; }
+a { color:var(--accent); }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; margin-bottom:16px; font-size:14px; }
+.filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:16px; align-items:end; }
+.field { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); min-width:0; }
+.field select, .field input[type=search] { font:inherit; color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:7px 10px; width:100%; }
+.field.chk { flex-direction:row; align-items:center; gap:8px; color:var(--fg); padding-bottom:8px; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+.kl { font-size:13px; color:var(--muted); } .kv { display:block; font:400 26px/1.1 Georgia,serif; font-variant-numeric:tabular-nums; margin-top:4px; }
+.tablewrap { overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
+table { border-collapse:collapse; width:100%; font-size:13.5px; }
+th { text-align:left; font-weight:600; color:var(--muted); font-size:12.5px; padding:9px 10px; border-bottom:1px solid var(--line); white-space:nowrap; position:sticky; top:0; background:var(--panel); }
+td { padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; font-variant-numeric:tabular-nums; }
+td.num { text-align:right; white-space:nowrap; } td.desc { min-width:230px; }
+.pill { display:inline-block; font-weight:600; color:var(--ok); }
+.tag { display:inline-block; font-size:11.5px; border:1px solid var(--line); border-radius:10px; padding:0 7px; color:var(--muted); margin-left:4px; white-space:nowrap; }
+.muted { color:var(--muted); }
+.note { color:var(--muted); font-size:12px; margin:10px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Oportunidades en terrenos</h1>
+  <p class="sub" id="sub">Cargando…</p>
+  <p class="sub"><a href="./">← Remates de propiedades</a></p>
+  <div class="card" id="criterio"></div>
+
+  <div class="filters">
+    <label class="field">Región<select id="f-region"><option value="">Todas</option></select></label>
+    <label class="field">Comuna<select id="f-comuna"><option value="">Todas</option></select></label>
+    <label class="field">Tamaño<select id="f-tam"><option value="">Todos</option><option value="chico">Hasta 2 ha</option><option value="grande">De 2 a 10 ha</option></select></label>
+    <label class="field">Descuento mínimo bajo la mediana<select id="f-desc"><option value="0">El del criterio</option><option value="60">60% o más</option><option value="70">70% o más</option><option value="80">80% o más</option><option value="90">90% o más</option></select></label>
+    <label class="field chk"><input type="checkbox" id="f-lago"> Cerca de lagos o volcanes</label>
+    <label class="field">Orden<select id="f-orden"><option value="desc">Mayor descuento</option><option value="precio">Menor precio</option><option value="uf_m2">Menor UF por m²</option><option value="sup">Mayor superficie</option></select></label>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Descuento</th><th>Propiedad</th><th>Comuna</th><th>Región</th><th>Superficie</th><th>Precio UF</th><th>Precio en pesos</th><th>UF por m²</th><th>Mediana de referencia</th><th>Aviso</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table></div>
+  <p class="note" id="pie"></p>
+</div>
+<script>
+(function () {
+  'use strict';
+  var DATA = null, $ = function (id) { return document.getElementById(id); };
+  var nf = function (n, d) { return n.toLocaleString('es-CL', { maximumFractionDigits: d == null ? 0 : d }); };
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function sup(m2) { return m2 >= 10000 ? nf(m2 / 10000, 1) + ' ha' : nf(m2) + ' m²'; }
+  function fill(sel, vals) { var s = $(sel), cur = s.value; while (s.options.length > 1) s.remove(1); vals.forEach(function (v) { var o = document.createElement('option'); o.value = o.textContent = v; s.appendChild(o); }); s.value = vals.indexOf(cur) >= 0 ? cur : ''; }
+  function filtered() {
+    var reg = $('f-region').value, com = $('f-comuna').value, tam = $('f-tam').value, dmin = +$('f-desc').value, lago = $('f-lago').checked;
+    var rows = DATA.rows.filter(function (r) {
+      return (!reg || r.region === reg) && (!com || r.comuna === com) && (!lago || r.lago_volcan) &&
+        (!tam || (tam === 'chico' ? r.m2 <= 20000 : r.m2 > 20000)) && r.desc_mediana >= Math.max(dmin, r.umbral);
+    });
+    var o = $('f-orden').value;
+    rows.sort(function (a, b) {
+      if (o === 'precio') return a.uf - b.uf;
+      if (o === 'uf_m2') return a.uf_m2 - b.uf_m2;
+      if (o === 'sup') return b.m2 - a.m2;
+      return b.desc_mediana - a.desc_mediana;
+    });
+    return rows;
+  }
+  function draw() {
+    var rows = filtered(), uf = DATA.uf;
+    var k = $('kpis'); k.replaceChildren();
+    [['Oportunidades con este filtro', nf(rows.length)], ['Precio mínimo', rows.length ? nf(Math.min.apply(null, rows.map(function (r) { return r.uf; }))) + ' UF' : '—'],
+     ['Descuento mediano', rows.length ? nf(rows.map(function (r) { return r.desc_mediana; }).sort(function (a, b) { return a - b; })[rows.length >> 1]) + '%' : '—']].forEach(function (x) {
+      var c = el('div', 'card'); c.style.marginBottom = '0'; c.appendChild(el('span', 'kl', x[0])); c.appendChild(el('span', 'kv', x[1])); k.appendChild(c); });
+    var tb = $('tbody');
+    var trs = rows.map(function (r) {
+      var tr = document.createElement('tr'), cell = function (t, cls) { var td = el('td', cls || null, t); tr.appendChild(td); return td; };
+      cell('−' + r.desc_mediana + '%', 'num').className = 'num pill';
+      var d = cell(r.titulo, 'desc'); if (r.lago_volcan) d.appendChild(el('span', 'tag', 'lago / volcán'));
+      cell(r.comuna); cell(r.region); cell(sup(r.m2), 'num'); cell(nf(r.uf, 1), 'num'); cell('$' + nf(r.uf * uf), 'num'); cell(nf(r.uf_m2, 3), 'num');
+      cell(nf(r.ref_mediana_uf_m2, 3) + ' (' + r.ref_n + ' avisos, ' + r.referencia + ')', 'num muted');
+      var ta = cell('', ''); var a = el('a', null, 'Abrir en Portal Inmobiliario ↗'); a.href = r.enlace; a.target = '_blank'; a.rel = 'noopener noreferrer'; ta.appendChild(a);
+      return tr;
+    });
+    tb.replaceChildren.apply(tb, trs);
+  }
+  function init(j) {
+    DATA = j; var s = j.resumen;
+    $('sub').textContent = 'Zona: ' + s.zona + '. Última lectura: ' + j.actualizado.split('-').reverse().join('-') + '. ' + nf(s.avisos_leidos) + ' avisos leídos, ' + nf(s.avisos_validos) + ' comparables, ' + nf(s.cumplen_criterio) + ' cumplen el criterio; se muestran los ' + nf(s.mostrados) + ' de mayor descuento. UF usada: $' + nf(j.uf) + '.';
+    $('criterio').textContent = j.criterio;
+    fill('f-region', Array.from(new Set(j.rows.map(function (r) { return r.region; }))).sort());
+    fill('f-comuna', Array.from(new Set(j.rows.map(function (r) { return r.comuna; }))).sort(function (a, b) { return a.localeCompare(b, 'es'); }));
+    $('pie').textContent = 'El descuento mide el precio por m² frente a la mediana de avisos comparables, no el valor real del terreno. Revisa cada aviso: hay precios por hectárea, derechos o acciones, lotes de un proyecto y errores de superficie que se ven como descuentos. Los avisos se leyeron desde Portal Inmobiliario en una pasada manual.';
+    ['f-region', 'f-comuna', 'f-tam', 'f-desc', 'f-lago', 'f-orden'].forEach(function (id) { $(id).addEventListener('change', draw); });
+    draw();
+  }
+  fetch('data/oportunidades.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(init)
+    .catch(function (e) { $('sub').textContent = 'No se pudieron cargar los datos (' + e.message + ').'; });
+})();
+</script>
+</body>
+</html>

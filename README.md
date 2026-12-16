@@ -13,3 +13,6 @@ Dashboard de remates de propiedades con historial. Fuentes: avisos de clasificad
 2. En la pestaña Actions, ejecuta una vez «Actualizar remates y publicar» con Run workflow.
 
 Los remates agregados automáticamente se leen del texto del aviso con reglas simples y se marcan en la columna Notas: verifica cada dato en el aviso original.
+
+## Oportunidades en terrenos
+`oportunidades.html` lista terrenos de Portal Inmobiliario (parcelas y sitios en Los Lagos y Los Ríos) con precio por m² muy bajo frente a avisos comparables. Los datos están en `data/oportunidades.json`. Portal Inmobiliario no se puede leer desde GitHub, así que la lectura es manual: `scripts/portal_oportunidades.js` se ejecuta en Chrome, con la pestaña abierta en portalinmobiliario.com.

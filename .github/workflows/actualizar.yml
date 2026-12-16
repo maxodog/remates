@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["index.html", "data/**", "scripts/**", ".github/workflows/**"]
+    paths: ["index.html", "oportunidades.html", "data/**", "scripts/**", ".github/workflows/**"]
 
 permissions:
   contents: write
@@ -49,7 +49,7 @@ jobs:
       - name: Preparar el sitio
         run: |
           mkdir _site
-          cp index.html _site/
+          cp index.html oportunidades.html _site/
           cp -r data _site/data
       - uses: actions/upload-pages-artifact@v3
         with:
