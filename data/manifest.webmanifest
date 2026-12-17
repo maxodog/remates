@@ -1,0 +1,29 @@
+{
+  "name": "Remates de propiedades en Chile",
+  "short_name": "Remates",
+  "start_url": "../",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#2f6f9f",
+  "icons": [
+    {
+      "src": "icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
